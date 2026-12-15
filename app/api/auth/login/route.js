@@ -41,17 +41,13 @@ export async function POST(req) {
     maxAge: 60 * 60 * 24 * 7,
   }) ;
 
-  const forwarded = req.headers.get("x-forwarded-for") ;
-  const real = req.headers.get("x-real-ip") ;
-  const ip = forwarded ? forwarded.split(",")[0].trim() : (real || req.ip || "unknown") ;
-
   const metadata = {
-    ip: ip,
+    ip,
     userAgent: req.headers.get("user-agent") || "Unknown Device",
     referer: req.headers.get("referer") || "Direct Visit",
     city: req.headers.get("x-vercel-ip-city") || "Unknown City",
-    country: req.headers.get("x-vercel-ip-country") || "Unknown Country"
-  } ;
+    country: req.headers.get("x-vercel-ip-country") || "Unknown Country",
+  };
 
   await sendAdminLoginNotification(user.username, metadata) ;
 
