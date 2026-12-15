@@ -1,24 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "../admin.module.css";
 
 export default function SocialSection() {
   const [socials, setSocials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", text: "" });
 
   const [form, setForm] = useState({
     name: "",
     link: "",
   });
 
-  /* Load social links */
   const fetchSocials = async () => {
-    const res = await fetch("/api/social");
-    const data = await res.json();
-    setSocials(data);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/social");
+      const data = await res.json();
+      setSocials(Array.isArray(data) ? data : []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -28,10 +31,14 @@ export default function SocialSection() {
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
-  /* Add social link */
   const addSocial = async () => {
+    if (!form.name.trim() || !form.link.trim()) {
+      setStatus({ type: "err", text: "Both Platform Name and Profile URL are required." });
+      return;
+    }
+
     setSaving(true);
-    setStatus("");
+    setStatus({ type: "", text: "" });
 
     const res = await fetch("/api/social", {
       method: "POST",
@@ -45,13 +52,12 @@ export default function SocialSection() {
     if (res.ok) {
       setForm({ name: "", link: "" });
       fetchSocials();
-      setStatus("Social link added");
+      setStatus({ type: "ok", text: "Social link added" });
     } else {
-      setStatus("Failed to add link");
+      setStatus({ type: "err", text: "Failed to add link" });
     }
   };
 
-  /* Delete social link */
   const deleteSocial = async (id) => {
     if (!confirm("Delete this social link?")) return;
 
@@ -65,70 +71,93 @@ export default function SocialSection() {
     fetchSocials();
   };
 
-  if (loading) return <p className="text-sm">Loading social links...</p>;
+  if (loading) return <p className="text-sm text-slate-400">Loading social links...</p>;
 
   return (
     <div className="space-y-8">
+      <div>
+        <h2 className={styles.sectionTitle}>Add Social Link</h2>
 
-      {/* ADD FORM */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Add Social Media</h2>
-
-        <input
-          name="name"
-          value={form.name}
-          onChange={handleChange}
-          placeholder="Platform Name (LinkedIn, GitHub, X)"
-          className="w-full bg-transparent border border-[var(--twitter-blue)] px-4 py-2 text-sm"
-        />
-
-        <input
-          name="link"
-          value={form.link}
-          onChange={handleChange}
-          placeholder="Profile URL"
-          className="w-full bg-transparent border border-[var(--twitter-blue)] px-4 py-2 text-sm"
-        />
-
-        <button
-          onClick={addSocial}
-          disabled={saving}
-          className="px-6 py-2 text-sm border border-[var(--twitter-blue)] hover:bg-[var(--twitter-blue)] disabled:opacity-50"
-        >
-          {saving ? "Saving..." : "Add Social"}
-        </button>
-
-        {status && <p className="text-sm">{status}</p>}
-      </div>
-
-      {/* LIST */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Existing Social Links</h2>
-
-        {socials.length === 0 && (
-          <p className="text-sm">No social links added yet.</p>
-        )}
-
-        {socials.map((s) => (
-          <div
-            key={s._id}
-            className="border border-[var(--twitter-blue)] p-4 flex justify-between items-center"
-          >
-            <div className="text-sm">
-              <p><strong>{s.name}</strong></p>
-              <p className="break-all">{s.link}</p>
-            </div>
-
-            <button
-              onClick={() => deleteSocial(s._id)}
-              className="text-sm border border-red-500 px-3 py-1 hover:bg-red-500"
-            >
-              Delete
-            </button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={styles.label}>Platform Name *</label>
+            <input
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              placeholder="e.g., LinkedIn, GitHub, Google Scholar, X"
+              className={styles.input}
+            />
           </div>
-        ))}
+
+          <div>
+            <label className={styles.label}>Profile URL *</label>
+            <input
+              name="link"
+              value={form.link}
+              onChange={handleChange}
+              placeholder="https://..."
+              className={styles.input}
+            />
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={addSocial}
+            disabled={saving}
+            className={styles.btnPrimary}
+          >
+            {saving ? "Saving..." : "Add Social"}
+          </button>
+        </div>
+
+        {status.text && (
+          <p className={`mt-4 ${status.type === "ok" ? styles.statusOk : styles.statusErr}`}>
+            {status.text}
+          </p>
+        )}
       </div>
 
+      <div>
+        <h2 className={styles.sectionTitle}>
+          Existing Social Links ({socials.length})
+        </h2>
+
+        <div className="space-y-3">
+          {socials.length === 0 && (
+            <p className="text-sm text-slate-400">No social links added yet.</p>
+          )}
+
+          {socials.map((s) => (
+            <div
+              key={s._id}
+              className={`${styles.itemCard} flex flex-wrap justify-between items-center gap-4`}
+            >
+              <div className="space-y-1 min-w-0">
+                <p className="text-sm font-bold text-slate-50">{s.name}</p>
+                <a
+                  href={s.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-sky-400 hover:underline break-all"
+                >
+                  {s.link}
+                </a>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => deleteSocial(s._id)}
+                className={styles.btnDanger}
+              >
+                Delete
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

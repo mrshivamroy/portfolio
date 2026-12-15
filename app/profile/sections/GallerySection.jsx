@@ -1,24 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "../admin.module.css";
 
 export default function GallerySection() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", text: "" });
+  const [filter, setFilter] = useState("all");
 
   const [form, setForm] = useState({
     file: null,
     type: "image",
   });
 
-  /* Load gallery items */
   const fetchGallery = async () => {
-    const res = await fetch("/api/gallery");
-    const data = await res.json();
-    setItems(data);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/gallery");
+      const data = await res.json();
+      setItems(Array.isArray(data) ? data : []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -31,13 +35,13 @@ export default function GallerySection() {
       const file = files[0];
       const allowedExtensions = [
         "jpg", "jpeg", "png", "gif", "webp",
-        "mp4", "mov", "webm", "avi", "mkv"
+        "mp4", "mov", "webm", "avi", "mkv",
       ];
       const ext = file.name.split(".").pop().toLowerCase();
 
       if (!allowedExtensions.includes(ext)) {
-        setStatus("Only image and video files are allowed");
-        e.target.value = null; // clear file input
+        setStatus({ type: "err", text: "Only image and video files are allowed" });
+        e.target.value = null;
         return;
       }
 
@@ -45,14 +49,13 @@ export default function GallerySection() {
       const type = videoExtensions.includes(ext) ? "video" : "image";
 
       setForm({ file, type });
-      setStatus("");
+      setStatus({ type: "", text: "" });
     }
   };
 
-  /* Upload to Cloudinary then save to DB */
   const addItem = async () => {
     if (!form.file) {
-      setStatus("Please select a file");
+      setStatus({ type: "err", text: "Please select an image or video file" });
       return;
     }
 
@@ -61,9 +64,8 @@ export default function GallerySection() {
 
     try {
       setSaving(true);
-      setStatus("Uploading...");
+      setStatus({ type: "ok", text: "Uploading media..." });
 
-      // 1️⃣ Upload to Cloudinary
       const uploadRes = await fetch("/api/upload/gallery", {
         method: "POST",
         body: cloudForm,
@@ -71,12 +73,11 @@ export default function GallerySection() {
       const uploadData = await uploadRes.json();
 
       if (!uploadRes.ok) {
-        setStatus(uploadData.error || "Upload to Cloudinary failed");
+        setStatus({ type: "err", text: uploadData.error || "Upload failed" });
         setSaving(false);
         return;
       }
 
-      // 2️⃣ Save URL and type to DB only (no public_id)
       const dbRes = await fetch("/api/gallery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -88,29 +89,26 @@ export default function GallerySection() {
 
       if (dbRes.ok) {
         setForm({ file: null, type: "image" });
-        setStatus("Item added successfully");
+        setStatus({ type: "ok", text: "Gallery item added successfully" });
         fetchGallery();
       } else {
         const data = await dbRes.json();
-        setStatus(data.error || "Failed to add to database");
+        setStatus({ type: "err", text: data.error || "Failed to add to database" });
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("Upload failed");
+    } catch {
+      setStatus({ type: "err", text: "Upload failed" });
     } finally {
       setSaving(false);
     }
   };
 
-  /* Delete: DB first, then get public_id and delete from Cloudinary */
   const deleteItem = async (id, url) => {
-    if (!confirm("Delete this item?")) return;
+    if (!confirm("Delete this gallery item?")) return;
 
     try {
       setSaving(true);
-      setStatus("Deleting...");
+      setStatus({ type: "ok", text: "Deleting item..." });
 
-      // 1️⃣ Delete from DB
       const dbRes = await fetch("/api/gallery", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -119,12 +117,11 @@ export default function GallerySection() {
 
       if (!dbRes.ok) {
         const data = await dbRes.json();
-        setStatus(data.error || "Failed to delete from database");
+        setStatus({ type: "err", text: data.error || "Failed to delete from database" });
         setSaving(false);
         return;
       }
 
-      // 2️⃣ Get public_id from URL
       const publicRes = await fetch("/api/getPublicId", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -132,92 +129,126 @@ export default function GallerySection() {
       });
       const { publicId } = await publicRes.json();
 
-      if (!publicId) {
-        setStatus("Failed to get public_id");
-        setSaving(false);
-        return;
+      if (publicId) {
+        await fetch("/api/delete/gallery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ public_id: publicId }),
+        });
       }
 
-      // 3️⃣ Delete from Cloudinary
-      const cloudRes = await fetch("/api/delete/gallery", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ public_id: publicId }),
-      });
-
-      if (cloudRes.ok) {
-        setStatus("Item deleted successfully");
-        fetchGallery();
-      } else {
-        const data = await cloudRes.json();
-        setStatus(data.error || "Failed to delete from Cloudinary");
-      }
-    } catch (err) {
-      console.error(err);
-      setStatus("Delete failed");
+      setStatus({ type: "ok", text: "Item deleted successfully" });
+      fetchGallery();
+    } catch {
+      setStatus({ type: "err", text: "Delete failed" });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <p className="text-sm">Loading gallery...</p>;
+  const visibleItems = items.filter((item) => filter === "all" || item.type === filter);
+
+  if (loading) return <p className="text-sm text-slate-400">Loading gallery...</p>;
 
   return (
     <div className="space-y-8">
-
-      {/* ADD FORM */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Add Gallery Item</h2>
+        <h2 className={styles.sectionTitle}>Add Gallery Media</h2>
 
-        <input
-          type="file"
-          accept="image/*,video/*"
-          onChange={handleChange}
-          className="w-full text-sm"
-          disabled={saving}
-        />
+        <div>
+          <label className={styles.label}>Upload Image or Video</label>
+          <input
+            type="file"
+            accept="image/*,video/*"
+            onChange={handleChange}
+            className={styles.fileInput}
+            disabled={saving}
+          />
+          {form.file && (
+            <p className="text-xs text-sky-300 mt-2">
+              Selected ({form.type}): {form.file.name}
+            </p>
+          )}
+        </div>
 
         <button
+          type="button"
           onClick={addItem}
           disabled={saving}
-          className="px-6 py-2 text-sm border border-[var(--twitter-blue)] hover:bg-[var(--twitter-blue)] disabled:opacity-50"
+          className={styles.btnPrimary}
         >
-          {saving ? "Saving..." : "Add Item"}
+          {saving ? "Uploading..." : "Add Item"}
         </button>
 
-        {status && <p className="text-sm text-red-500">{status}</p>}
+        {status.text && (
+          <p className={status.type === "ok" ? styles.statusOk : styles.statusErr}>
+            {status.text}
+          </p>
+        )}
       </div>
 
-      {/* LIST */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Existing Gallery Items</h2>
+        <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-700/60 pb-3">
+          <h2 className="text-xl font-bold text-slate-50">
+            Existing Gallery ({visibleItems.length})
+          </h2>
 
-        {items.length === 0 && <p className="text-sm">No gallery items yet.</p>}
-
-        {items.map((item) => (
-          <div
-            key={item._id}
-            className="border border-[var(--twitter-blue)] p-4 flex justify-between items-center"
-          >
-            <div className="text-sm">
-              <p><strong>Type:</strong> {item.type}</p>
-              {item.type === "image" ? (
-                <img src={item.url} alt="" className="w-32 h-32 object-cover" />
-              ) : (
-                <video src={item.url} controls className="w-32 h-32 object-cover" />
-              )}
-            </div>
-
-            <button
-              onClick={() => deleteItem(item._id, item.url)}
-              className="text-sm border border-red-500 px-3 py-1 hover:bg-red-500 hover:text-white"
-            >
-              Delete
-            </button>
+          <div className="flex gap-2">
+            {["all", "image", "video"].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg uppercase transition-all ${
+                  filter === f
+                    ? "bg-sky-500 text-white"
+                    : "bg-slate-900/80 text-slate-400 border border-slate-700 hover:text-white"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
+        {visibleItems.length === 0 && (
+          <p className="text-sm text-slate-400">No gallery items found.</p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {visibleItems.map((item) => (
+            <div key={item._id} className={`${styles.itemCard} flex flex-col gap-3`}>
+              {item.type === "image" ? (
+                <img
+                  src={item.url}
+                  alt="Gallery item"
+                  className="w-full h-44 object-cover rounded-lg border border-slate-700"
+                />
+              ) : (
+                <video
+                  src={item.url}
+                  controls
+                  className="w-full h-44 object-cover rounded-lg border border-slate-700"
+                />
+              )}
+
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-semibold uppercase text-sky-400">
+                  {item.type}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => deleteItem(item._id, item.url)}
+                  disabled={saving}
+                  className={styles.btnDanger}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

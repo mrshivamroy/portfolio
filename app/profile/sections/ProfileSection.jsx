@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "../admin.module.css";
 
 export default function ProfileSection() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", text: "" });
 
   const [form, setForm] = useState({
     imageUrl: "",
-    publicId: "", // store Cloudinary public_id for delete/update
+    publicId: "",
     description: "",
   });
 
-  /* Load profile data */
   useEffect(() => {
     fetch("/api/profile")
       .then((res) => res.json())
@@ -26,15 +26,15 @@ export default function ProfileSection() {
           });
         }
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
 
-  /* Upload profile image to Cloudinary */
   const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
 
     const formData = new FormData();
@@ -42,6 +42,7 @@ export default function ProfileSection() {
 
     try {
       setSaving(true);
+      setStatus({ type: "", text: "" });
       const res = await fetch("/api/upload/profile", {
         method: "POST",
         body: formData,
@@ -49,66 +50,64 @@ export default function ProfileSection() {
       const data = await res.json();
 
       if (res.ok) {
-        // Set the uploaded image URL and public_id
-        setForm({ ...form, imageUrl: data.url, publicId: data.public_id });
-        setStatus("Profile image uploaded successfully");
+        setForm((prev) => ({
+          ...prev,
+          imageUrl: data.url,
+          publicId: data.public_id,
+        }));
+        setStatus({ type: "ok", text: "Profile image uploaded. Click Save Profile to publish." });
       } else {
-        setStatus(data.error || "Upload failed");
+        setStatus({ type: "err", text: data.error || "Upload failed" });
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("Upload failed");
+    } catch {
+      setStatus({ type: "err", text: "Upload failed" });
     } finally {
       setSaving(false);
     }
   };
 
-  /* Delete profile image from Cloudinary */
-
   const handleFileDelete = async () => {
     if (!form.imageUrl) return;
-    const res = await fetch("/api/getPublicId", {
-      method: "POST",
-      body: JSON.stringify({ url: form.imageUrl }),
-      headers: { "Content-Type": "application/json" },
-    });
-    const data = await res.json();
-    console.log(data.publicId);
-    const publicId = data.publicId;
-    if (!publicId) {
-      setStatus("Cannot delete: invalid image URL");
-      return;
-    }
+    setSaving(true);
+    setStatus({ type: "", text: "" });
 
     try {
-      setSaving(true);
+      const idRes = await fetch("/api/getPublicId", {
+        method: "POST",
+        body: JSON.stringify({ url: form.imageUrl }),
+        headers: { "Content-Type": "application/json" },
+      });
+      const idData = await idRes.json();
+      const publicId = idData.publicId;
+
+      if (!publicId) {
+        setStatus({ type: "err", text: "Cannot delete: invalid image URL" });
+        return;
+      }
+
       const res = await fetch("/api/delete/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ public_id: publicId }),
       });
-
       const data = await res.json();
 
       if (res.ok) {
-        setForm({ ...form, imageUrl: "" });
-        setStatus("Profile image deleted successfully");
+        setForm((prev) => ({ ...prev, imageUrl: "", publicId: "" }));
+        setStatus({ type: "ok", text: "Profile image deleted. Click Save Profile to update." });
       } else {
-        setStatus(data.error || "Delete failed");
+        setStatus({ type: "err", text: data.error || "Delete failed" });
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("Delete failed");
+    } catch {
+      setStatus({ type: "err", text: "Delete failed" });
     } finally {
       setSaving(false);
     }
   };
 
-
-  /* Save profile description */
   const saveProfile = async () => {
     setSaving(true);
-    setStatus("");
+    setStatus({ type: "", text: "" });
 
     try {
       const res = await fetch("/api/profile", {
@@ -117,73 +116,91 @@ export default function ProfileSection() {
         body: JSON.stringify(form),
       });
 
-      setStatus(res.ok ? "Saved successfully" : "Failed to save");
-    } catch (err) {
-      console.error(err);
-      setStatus("Failed to save");
+      setStatus(
+        res.ok
+          ? { type: "ok", text: "Profile saved successfully" }
+          : { type: "err", text: "Failed to save profile" }
+      );
+    } catch {
+      setStatus({ type: "err", text: "Failed to save profile" });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) return <p className="text-sm">Loading profile...</p>;
+  if (loading) return <p className="text-sm text-slate-400">Loading profile...</p>;
 
   return (
     <div className="space-y-6">
+      <h2 className={styles.sectionTitle}>Profile &amp; Bio</h2>
 
-      {/* IMAGE UPLOAD */}
       <div>
-        <label className="block text-sm mb-2">Profile Image</label>
+        <label className={styles.label}>Profile Image</label>
         <input
           type="file"
           accept="image/*"
           onChange={handleFileUpload}
-          className="w-full text-sm"
+          className={styles.fileInput}
           disabled={saving}
         />
       </div>
 
-      {/* IMAGE PREVIEW & DELETE */}
       {form.imageUrl && (
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-5 p-4 rounded-xl bg-slate-900/60 border border-slate-700/60">
           <img
             src={form.imageUrl}
             alt="Profile preview"
-            className="w-40 h-40 object-cover border border-[var(--twitter-blue)]"
+            className="w-32 h-32 object-cover rounded-xl border border-sky-400/40"
           />
-          <button
-            onClick={handleFileDelete}
-            disabled={saving}
-            className="px-4 py-2 text-sm border border-red-500 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50"
-          >
-            Delete
-          </button>
+          <div className="space-y-2">
+            <p className="text-xs text-slate-400 break-all max-w-md">{form.imageUrl}</p>
+            <button
+              type="button"
+              onClick={handleFileDelete}
+              disabled={saving}
+              className={styles.btnDanger}
+            >
+              Remove Image
+            </button>
+          </div>
         </div>
       )}
 
-      {/* DESCRIPTION */}
       <div>
-        <label className="block text-sm mb-2">About Me</label>
+        <div className="flex justify-between items-center mb-1">
+          <label className={styles.label} style={{ marginBottom: 0 }}>
+            About Me
+          </label>
+          <span className="text-xs text-slate-400">
+            {form.description.length} characters
+          </span>
+        </div>
         <textarea
           name="description"
           rows={6}
           value={form.description}
           onChange={handleChange}
-          className="w-full bg-transparent border border-[var(--twitter-blue)] px-4 py-2 text-sm resize-none"
-          placeholder="Write about yourself..."
+          className={styles.textarea}
+          placeholder="Write about yourself, your research interests, and engineering experience..."
         />
       </div>
 
-      {/* SAVE BUTTON */}
-      <button
-        onClick={saveProfile}
-        disabled={saving}
-        className="px-6 py-2 text-sm border border-[var(--twitter-blue)] hover:bg-[var(--twitter-blue)] disabled:opacity-50"
-      >
-        {saving ? "Saving..." : "Save Profile"}
-      </button>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={saveProfile}
+          disabled={saving}
+          className={styles.btnPrimary}
+        >
+          {saving ? "Saving..." : "Save Profile"}
+        </button>
+      </div>
 
-      {status && <p className="text-sm">{status}</p>}
+      {status.text && (
+        <p className={status.type === "ok" ? styles.statusOk : styles.statusErr}>
+          {status.text}
+        </p>
+      )}
     </div>
   );
 }

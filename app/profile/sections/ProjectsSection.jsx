@@ -1,31 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "../admin.module.css";
+
+const EMPTY_FORM = {
+  imageFile: null,
+  imageUrl: "",
+  name: "",
+  description: "",
+  status: "ongoing",
+  duration: "",
+  toolsUsed: "",
+  collaborators: "",
+  links: "",
+};
 
 export default function ProjectsSection() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState({ type: "", text: "" });
   const [editingId, setEditingId] = useState(null);
-
-  const [form, setForm] = useState({
-    imageFile: null,
-    imageUrl: "",
-    name: "",
-    description: "",
-    status: "ongoing",
-    duration: "",
-    toolsUsed: "",
-    collaborators: "",
-    links: "",
-  });
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const fetchProjects = async () => {
-    const res = await fetch("/api/project");
-    const data = await res.json();
-    setProjects(data);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/project");
+      const data = await res.json();
+      setProjects(Array.isArray(data) ? data : []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -40,26 +47,32 @@ export default function ProjectsSection() {
       const ext = file.name.split(".").pop().toLowerCase();
 
       if (!allowedExtensions.includes(ext)) {
-        setStatus("Only image files are allowed");
+        setStatus({ type: "err", text: "Only image files (jpg, png, gif, webp) are allowed" });
         e.target.value = null;
         return;
       }
 
       setForm({ ...form, imageFile: file });
-      setStatus("");
+      setStatus({ type: "", text: "" });
     } else {
       setForm({ ...form, [name]: value });
     }
   };
 
+  const cancelEdit = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setStatus({ type: "", text: "" });
+  };
+
   const saveProject = async () => {
     if (!form.name || !form.description || !form.status || !form.duration) {
-      setStatus("Please fill all mandatory fields");
+      setStatus({ type: "err", text: "Please fill all mandatory fields (*)" });
       return;
     }
 
     setSaving(true);
-    setStatus(editingId ? "Updating..." : "Adding...");
+    setStatus({ type: "ok", text: editingId ? "Updating project..." : "Adding project..." });
 
     try {
       let imageUrl = form.imageUrl;
@@ -89,18 +102,17 @@ export default function ProjectsSection() {
         const uploadRes = await fetch("/api/upload/projects", {
           method: "POST",
           body: cloudForm,
-          credentials: "include", 
+          credentials: "include",
         });
         const uploadData = await uploadRes.json();
         if (!uploadRes.ok) {
-          setStatus(uploadData.error || "Image upload failed");
+          setStatus({ type: "err", text: uploadData.error || "Image upload failed" });
           setSaving(false);
           return;
         }
         imageUrl = uploadData.url || "";
       }
 
-      // transform links input into objects { label, url }
       const linksArray = form.links
         .split(",")
         .map((l) => {
@@ -126,45 +138,24 @@ export default function ProjectsSection() {
         links: linksArray,
       };
 
-      let res;
-      if (editingId) {
-        res = await fetch("/api/project", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: editingId, ...payload }),
-          credentials: "include",
-        });
-      } else {
-        res = await fetch("/api/project", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          credentials: "include",
-        });
-      }
+      const res = await fetch("/api/project", {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingId ? { id: editingId, ...payload } : payload),
+        credentials: "include",
+      });
 
       if (res.ok) {
-        setForm({
-          imageFile: null,
-          imageUrl: "",
-          name: "",
-          description: "",
-          status: "ongoing",
-          duration: "",
-          toolsUsed: "",
-          collaborators: "",
-          links: "",
-        });
+        setForm(EMPTY_FORM);
         setEditingId(null);
-        setStatus(editingId ? "Project updated" : "Project added");
+        setStatus({ type: "ok", text: editingId ? "Project updated successfully" : "Project added successfully" });
         fetchProjects();
       } else {
         const data = await res.json();
-        setStatus(data.error || "Save failed");
+        setStatus({ type: "err", text: data.error || "Save failed" });
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("Save failed");
+    } catch {
+      setStatus({ type: "err", text: "Save failed" });
     } finally {
       setSaving(false);
     }
@@ -175,7 +166,7 @@ export default function ProjectsSection() {
 
     try {
       setSaving(true);
-      setStatus("Deleting...");
+      setStatus({ type: "ok", text: "Deleting project..." });
 
       const dbRes = await fetch("/api/project", {
         method: "DELETE",
@@ -186,7 +177,7 @@ export default function ProjectsSection() {
 
       if (!dbRes.ok) {
         const data = await dbRes.json();
-        setStatus(data.error || "Failed to delete from DB");
+        setStatus({ type: "err", text: data.error || "Failed to delete from DB" });
         setSaving(false);
         return;
       }
@@ -209,11 +200,10 @@ export default function ProjectsSection() {
         }
       }
 
-      setStatus("Project deleted successfully");
+      setStatus({ type: "ok", text: "Project deleted successfully" });
       fetchProjects();
-    } catch (err) {
-      console.error(err);
-      setStatus("Delete failed");
+    } catch {
+      setStatus({ type: "err", text: "Delete failed" });
     } finally {
       setSaving(false);
     }
@@ -229,147 +219,287 @@ export default function ProjectsSection() {
       duration: project.duration,
       toolsUsed: project.tools?.join(", ") || "",
       collaborators: project.collaborators?.join(", ") || "",
-      links: project.links
-        ?.map((l) => `${l.label}|${l.url}`)
-        .join(", ") || "",
+      links: project.links?.map((l) => `${l.label}|${l.url}`).join(", ") || "",
     });
     setEditingId(project._id);
-    setStatus("");
+    setStatus({ type: "", text: "" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  if (loading) return <p className="text-sm">Loading projects...</p>;
+  const visibleProjects = projects.filter((p) => {
+    const matchesStatus = filter === "all" || p.status === filter;
+    const matchesQuery =
+      !search.trim() ||
+      p.name?.toLowerCase().includes(search.toLowerCase()) ||
+      p.description?.toLowerCase().includes(search.toLowerCase());
+    return matchesStatus && matchesQuery;
+  });
+
+  if (loading) return <p className="text-sm text-slate-400">Loading projects...</p>;
 
   return (
     <div className="space-y-10">
       {/* ADD / UPDATE FORM */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold">{editingId ? "Update Project" : "Add Project"}</h2>
+        <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-700/60 pb-3">
+          <h2 className="text-xl font-bold text-slate-50">
+            {editingId ? "Edit Project" : "Add New Project"}
+          </h2>
+          {editingId && (
+            <button type="button" onClick={cancelEdit} className={styles.btnSecondary}>
+              Cancel Edit
+            </button>
+          )}
+        </div>
 
-        <input
-          type="file"
-          accept="image/*"
-          onChange={handleChange}
-          name="imageFile"
-          className="w-full text-sm"
-          disabled={saving}
-        />
+        <div>
+          <label className={styles.label}>Project Cover Image</label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleChange}
+            name="imageFile"
+            className={styles.fileInput}
+            disabled={saving}
+          />
+        </div>
 
         {form.imageUrl && !form.imageFile && (
-          <img src={form.imageUrl} alt="" className="w-32 h-32 object-cover" />
+          <img
+            src={form.imageUrl}
+            alt="Project preview"
+            className="w-36 h-24 object-cover rounded-xl border border-slate-700"
+          />
         )}
 
-        <input
-          name="name"
-          value={form.name}
-          onChange={handleChange}
-          placeholder="Project Name"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={styles.label}>Project Name *</label>
+            <input
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              placeholder="Project Name"
+              className={styles.input}
+            />
+          </div>
 
-        <textarea
-          name="description"
-          rows={4}
-          value={form.description}
-          onChange={handleChange}
-          placeholder="Project Description"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm resize-none"
-        />
+          <div>
+            <label className={styles.label}>Status *</label>
+            <select
+              name="status"
+              value={form.status}
+              onChange={handleChange}
+              className={styles.select}
+            >
+              <option value="ongoing">Ongoing</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
 
-        <select
-          name="status"
-          value={form.status}
-          onChange={handleChange}
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        >
-          <option value="ongoing">Ongoing</option>
-          <option value="completed">Completed</option>
-        </select>
+          <div>
+            <label className={styles.label}>Duration *</label>
+            <input
+              name="duration"
+              value={form.duration}
+              onChange={handleChange}
+              placeholder="e.g., Jan 2025 - Present"
+              className={styles.input}
+            />
+          </div>
 
-        <input
-          name="duration"
-          value={form.duration}
-          onChange={handleChange}
-          placeholder="Duration"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        />
+          <div>
+            <label className={styles.label}>Tools / Tech Stack</label>
+            <input
+              name="toolsUsed"
+              value={form.toolsUsed}
+              onChange={handleChange}
+              placeholder="Python, PyTorch, React, MongoDB"
+              className={styles.input}
+            />
+          </div>
 
-        <input
-          name="toolsUsed"
-          value={form.toolsUsed}
-          onChange={handleChange}
-          placeholder="Tools Used (comma separated)"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        />
+          <div>
+            <label className={styles.label}>Collaborators</label>
+            <input
+              name="collaborators"
+              value={form.collaborators}
+              onChange={handleChange}
+              placeholder="Comma separated names"
+              className={styles.input}
+            />
+          </div>
 
-        <input
-          name="collaborators"
-          value={form.collaborators}
-          onChange={handleChange}
-          placeholder="Collaborators (comma separated)"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        />
+          <div>
+            <label className={styles.label}>Links (label|url, comma separated)</label>
+            <input
+              name="links"
+              value={form.links}
+              onChange={handleChange}
+              placeholder="GitHub|https://github.com/..., Paper|https://..."
+              className={styles.input}
+            />
+          </div>
+        </div>
 
-        <input
-          name="links"
-          value={form.links}
-          onChange={handleChange}
-          placeholder="Links: label|url, label|url"
-          className="w-full border border-[var(--twitter-blue)] bg-transparent px-4 py-2 text-sm"
-        />
+        <div>
+          <label className={styles.label}>Project Description *</label>
+          <textarea
+            name="description"
+            rows={4}
+            value={form.description}
+            onChange={handleChange}
+            placeholder="Describe the project goals, methodology, and outcomes..."
+            className={styles.textarea}
+          />
+        </div>
 
-        <button
-          onClick={saveProject}
-          disabled={saving}
-          className="px-6 py-2 text-sm border border-[var(--twitter-blue)] hover:bg-[var(--twitter-blue)] disabled:opacity-50"
-        >
-          {saving ? (editingId ? "Updating..." : "Saving...") : (editingId ? "Update Project" : "Add Project")}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={saveProject}
+            disabled={saving}
+            className={styles.btnPrimary}
+          >
+            {saving
+              ? editingId
+                ? "Updating..."
+                : "Saving..."
+              : editingId
+              ? "Update Project"
+              : "Add Project"}
+          </button>
 
-        {status && <p className="text-sm text-red-500">{status}</p>}
+          {editingId && (
+            <button type="button" onClick={cancelEdit} className={styles.btnSecondary}>
+              Cancel
+            </button>
+          )}
+        </div>
+
+        {status.text && (
+          <p className={status.type === "ok" ? styles.statusOk : styles.statusErr}>
+            {status.text}
+          </p>
+        )}
       </div>
 
       {/* LIST */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Existing Projects</h2>
+        <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-700/60 pb-3">
+          <h2 className="text-xl font-bold text-slate-50">
+            Existing Projects ({visibleProjects.length})
+          </h2>
 
-        {projects.length === 0 && <p className="text-sm">No projects added yet.</p>}
+          <div className="flex flex-wrap gap-2 items-center">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search projects..."
+              className="bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-sky-400"
+            />
+            {["all", "ongoing", "completed"].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg uppercase transition-all ${
+                  filter === f
+                    ? "bg-sky-500 text-white"
+                    : "bg-slate-900/80 text-slate-400 border border-slate-700 hover:text-white"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {projects.map((p) => (
-          <div key={p._id} className="border border-[var(--twitter-blue)] p-4 space-y-2">
-            <div className="flex justify-between">
-              <p className="text-sm font-semibold">{p.name}</p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => editProject(p)}
-                  className="text-sm border border-green-500 px-3 py-1 hover:bg-green-500 hover:text-white"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => deleteProject(p._id, p.imageUrl)}
-                  className="text-sm border border-red-500 px-3 py-1 hover:bg-red-500 hover:text-white"
-                >
-                  Delete
-                </button>
+        {visibleProjects.length === 0 && (
+          <p className="text-sm text-slate-400">No matching projects found.</p>
+        )}
+
+        <div className="space-y-3">
+          {visibleProjects.map((p) => (
+            <div key={p._id} className={`${styles.itemCard} space-y-3`}>
+              <div className="flex flex-wrap justify-between items-start gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <p className="text-base font-bold text-slate-50">{p.name}</p>
+                  <span
+                    className={`px-2.5 py-0.5 text-xs font-semibold rounded-full uppercase ${
+                      p.status === "completed"
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        : "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                    }`}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => editProject(p)}
+                    className={styles.btnSecondary}
+                    style={{ padding: "0.4rem 0.85rem", fontSize: "0.82rem" }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteProject(p._id, p.imageUrl)}
+                    className={styles.btnDanger}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-4">
+                {p.imageUrl && (
+                  <img
+                    src={p.imageUrl}
+                    alt={p.name}
+                    className="w-32 h-24 object-cover rounded-lg border border-slate-700 shrink-0"
+                  />
+                )}
+                <div className="space-y-1 text-sm text-slate-300">
+                  <p>{p.description}</p>
+                  <p className="text-xs text-slate-400">
+                    <strong className="text-slate-200">Duration:</strong> {p.duration}
+                  </p>
+                  {p.tools?.length > 0 && (
+                    <p className="text-xs text-slate-400">
+                      <strong className="text-slate-200">Tools:</strong> {p.tools.join(", ")}
+                    </p>
+                  )}
+                  {p.collaborators?.length > 0 && (
+                    <p className="text-xs text-slate-400">
+                      <strong className="text-slate-200">Collaborators:</strong>{" "}
+                      {p.collaborators.join(", ")}
+                    </p>
+                  )}
+                  {p.links?.length > 0 && (
+                    <div className="flex flex-wrap gap-3 pt-1 text-xs">
+                      {p.links.map((l, idx) => (
+                        <a
+                          key={`${l.label}-${l.url}-${idx}`}
+                          href={l.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-400 underline hover:text-sky-300"
+                        >
+                          {l.label}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-            {p.imageUrl && <img src={p.imageUrl} alt="" className="w-32 h-32 object-cover" />}
-            <p className="text-sm">{p.description}</p>
-            <p className="text-sm"><strong>Status:</strong> {p.status}</p>
-            <p className="text-sm"><strong>Duration:</strong> {p.duration}</p>
-            <p className="text-sm"><strong>Tools:</strong> {p.tools?.join(", ")}</p>
-            <p className="text-sm"><strong>Collaborators:</strong> {p.collaborators?.join(", ")}</p>
-            <p className="text-sm">
-              <strong>Links:</strong>{" "}
-              {p.links?.map((l, idx) => (
-                <span key={`${l.label}-${l.url}-${idx}`}>
-                  {l.label}: <a href={l.url} target="_blank" rel="noreferrer" className="underline">{l.url}</a>;{" "}
-                </span>
-              ))}
-
-            </p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );
