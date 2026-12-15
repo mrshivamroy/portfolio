@@ -1,14 +1,32 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import User from "@/models/User";
+import { getClientIp, rateLimit } from "@/lib/security";
 
 export async function PUT(req) {
-  await connectDB();
-  const { token, password } = await req.json();
+  const ip = getClientIp(req);
+  const rl = rateLimit(`reset:${ip}`, 5, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
 
-  if (!token || !password) {
+  await connectDB();
+  const body = await req.json();
+  const { token, password } = body || {};
+
+  if (typeof token !== "string" || typeof password !== "string" || !token.trim() || !password) {
     return NextResponse.json(
       { error: "Missing token or password" },
+      { status: 400 }
+    );
+  }
+
+  if (password.length < 8) {
+    return NextResponse.json(
+      { error: "Password must be at least 8 characters long" },
       { status: 400 }
     );
   }

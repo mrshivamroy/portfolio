@@ -10,13 +10,37 @@ export async function POST(req, { params }) {
     // ✅ params must be awaited in App Router
     const { type } = await params; // profile | projects | gallery
 
+    const allowedTypes = ["profile", "projects", "gallery"];
+    if (!allowedTypes.includes(type)) {
+      return NextResponse.json(
+        { error: "Invalid upload type" },
+        { status: 400 }
+      );
+    }
+
     // 📦 Read multipart form data
     const formData = await req.formData();
     const file = formData.get("file");
 
-    if (!file) {
+    if (!file || typeof file === "string") {
       return NextResponse.json(
         { error: "No file provided" },
+        { status: 400 }
+      );
+    }
+
+    // Validate MIME type & file size (max 50MB)
+    const maxBytes = 50 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        { error: "File exceeds 50MB limit" },
+        { status: 400 }
+      );
+    }
+
+    if (file.type && !file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      return NextResponse.json(
+        { error: "Only image and video files are allowed" },
         { status: 400 }
       );
     }

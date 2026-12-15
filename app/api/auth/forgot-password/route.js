@@ -3,10 +3,25 @@ import crypto from "crypto";
 import connectDB from "@/lib/mongodb";
 import User from "@/models/User";
 import { sendEmail } from "@/lib/nodemailer";
+import { getClientIp, isValidEmail, rateLimit } from "@/lib/security";
 
 export async function POST(req) {
+  const ip = getClientIp(req);
+  const rl = rateLimit(`forgot:${ip}`, 5, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many requests. Please try again later." },
+      { status: 429 }
+    );
+  }
+
   await connectDB();
-  const { email } = await req.json();
+  const body = await req.json();
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+
+  if (!isValidEmail(email)) {
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+  }
 
   const user = await User.findOne({ email });
   if (!user) {

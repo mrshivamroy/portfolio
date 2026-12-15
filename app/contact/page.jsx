@@ -68,7 +68,8 @@ export default function ContactPage() {
       <div className={styles.card}>
         <h1 className={styles.title}>Contact Me</h1>
         <p className={styles.subtitle}>
-          Get in touch for collaborations, projects, or inquiries
+          Get in touch for research collaborations (bioinformatics, computational biology,
+          chemistry, ML/DL, biotechnology, data science), software projects, or inquiries.
         </p>
 
         <form onSubmit={submitForm} className={styles.form}>

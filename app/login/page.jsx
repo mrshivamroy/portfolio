@@ -143,7 +143,7 @@ export default function LoginPage() {
               name="username"
               placeholder="Username"
               onChange={handleChange}
-              className="w-full bg-[#071426] border-2 border-[#1da1f2] rounded px-4 py-3 text-white outline-none focus:border-[#0d5fbf] transition-all"
+              className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-white outline-none focus:border-sky-400 transition-all"
               required
             />
             <input
@@ -151,7 +151,7 @@ export default function LoginPage() {
               name="password"
               placeholder="Password"
               onChange={handleChange}
-              className="w-full bg-[#071426] border-2 border-[#1da1f2] rounded px-4 py-3 text-white outline-none focus:border-[#0d5fbf] transition-all"
+              className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-white outline-none focus:border-sky-400 transition-all"
               required
             />
 
@@ -190,7 +190,7 @@ export default function LoginPage() {
               name="email"
               placeholder="Admin Email"
               onChange={handleChange}
-              className="w-full bg-[#071426] border-2 border-[#1da1f2] rounded px-4 py-3 text-white outline-none focus:border-[#0d5fbf] transition-all"
+              className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-4 py-3 text-white outline-none focus:border-sky-400 transition-all"
               required
             />
 

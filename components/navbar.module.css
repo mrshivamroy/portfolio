@@ -1,8 +1,10 @@
 /* Navbar wrapper */
 .nav {
   width: 100%;
-  background: #000;
-  border-bottom: 2px solid #1da1f2;
+  background: rgba(5, 10, 20, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -10,9 +12,9 @@
 
 /* Layout container */
 .container {
-  max-width: 1400px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 1rem 1.25rem;
+  padding: 0.9rem 1.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -20,48 +22,63 @@
 
 /* Logo */
 .logo {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  color: #ffffff;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
   text-decoration: none;
-  transition: transform 0.2s ease, color 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  transition: color 0.2s ease, transform 0.2s ease;
 }
 
 .logo:hover {
-  color: #9ecbff;
-  transform: translateY(-2px);
+  color: #38bdf8;
 }
 
 /* Desktop links */
 .links {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 0.28rem;
+  border-radius: 9999px;
 }
 
 .link {
-  padding: 0.5rem 0.9rem;
-  font-size: 0.9rem;
-  color: #ffffff;
-  border: 2px solid transparent;
+  padding: 0.45rem 1.05rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #cbd5e1;
+  border-radius: 9999px;
   transition: all 0.2s ease;
 }
 
 .link:hover {
-  border-color: #1da1f2;
-  background: #0d5fbf;
-  transform: translateY(-2px);
+  color: #ffffff;
+  background: rgba(56, 189, 248, 0.12);
 }
 
 .active {
-  background: #1da1f2;
-  border-color: #1da1f2;
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+}
+
+.active:hover {
+  background: linear-gradient(135deg, #38bdf8, #3b82f6);
+  color: #ffffff;
 }
 
 /* Hamburger button */
 .menuBtn {
   display: none;
-  width: 34px;
-  height: 22px;
+  width: 32px;
+  height: 20px;
   background: none;
   border: none;
   cursor: pointer;
@@ -74,8 +91,8 @@
   left: 0;
   width: 100%;
   height: 2px;
-  background: #ffffff;
-  border-radius: 2px;
+  background: #f8fafc;
+  border-radius: 9999px;
   transition: transform 0.25s ease, opacity 0.2s ease;
 }
 
@@ -92,9 +109,9 @@
   bottom: 0;
 }
 
-/* Open → X */
+/* Open -> X */
 .menuOpen span:nth-child(1) {
-  transform: rotate(45deg) translateY(8px);
+  transform: rotate(45deg) translateY(7px) translateX(5px);
 }
 
 .menuOpen span:nth-child(2) {
@@ -102,36 +119,38 @@
 }
 
 .menuOpen span:nth-child(3) {
-  transform: rotate(-45deg) translateY(-8px);
+  transform: rotate(-45deg) translateY(-7px) translateX(5px);
 }
 
 /* Mobile menu */
 .mobileMenu {
   position: absolute;
-  top: 100%;
-  right: 1rem;
-  width: 200px;
-  background: #000;
-  border: 2px solid #1da1f2;
-  box-shadow: 0 15px 35px rgba(29, 161, 242, 0.35);
+  top: calc(100% + 0.5rem);
+  right: 1.25rem;
+  width: 220px;
+  background: rgba(13, 21, 38, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 14px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
+  padding: 0.4rem;
+  overflow: hidden;
 }
 
 .mobileLink {
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 1rem;
   font-size: 0.9rem;
-  color: #ffffff;
-  border-bottom: 1px solid #1c5fa8;
-  transition: background 0.2s ease;
-}
-
-.mobileLink:last-child {
-  border-bottom: none;
+  font-weight: 500;
+  color: #e2e8f0;
+  border-radius: 10px;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .mobileLink:hover {
-  background: #0d5fbf;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
 }
 
 /* Responsive */

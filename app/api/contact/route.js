@@ -1,15 +1,50 @@
 import { NextResponse } from "next/server";
 import { sendEmail } from "@/lib/nodemailer";
+import { escapeHtml, getClientIp, isValidEmail, rateLimit } from "@/lib/security";
 
 export async function POST(req) {
   try {
+    const ip = getClientIp(req);
+    const rl = rateLimit(`contact:${ip}`, 5, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many messages sent. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
-    const { name, email, message, captchaId, captchaInput } = body;
+    const { name, email, message, captchaId, captchaInput } = body || {};
 
     /* ---------- Basic validation ---------- */
-    if (!name || !email || !message || !captchaId || !captchaInput) {
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof message !== "string" ||
+      typeof captchaId !== "string" ||
+      typeof captchaInput !== "string" ||
+      !name.trim() ||
+      !email.trim() ||
+      !message.trim() ||
+      !captchaId.trim() ||
+      !captchaInput.trim()
+    ) {
       return NextResponse.json(
         { error: "All fields are required" },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(email.trim())) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address" },
+        { status: 400 }
+      );
+    }
+
+    if (name.length > 120 || message.length > 5000) {
+      return NextResponse.json(
+        { error: "Input exceeds maximum allowed length" },
         { status: 400 }
       );
     }
@@ -54,21 +89,25 @@ export async function POST(req) {
     }
 
     /* ---------- Send email to ADMIN ---------- */
+    const safeName = escapeHtml(name.trim());
+    const safeEmail = escapeHtml(email.trim());
+    const safeMessage = escapeHtml(message.trim()).replace(/\n/g, "<br />");
+
     try {
       await sendEmail({
         to: process.env.ADMIN_EMAIL,
-        subject: "New Contact Message",
+        subject: `New Contact Message from ${name.trim()}`,
         html: `
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
+          <p><strong>Name:</strong> ${safeName}</p>
+          <p><strong>Email:</strong> ${safeEmail}</p>
           <p><strong>Message:</strong></p>
-          <p>${message}</p>
+          <p>${safeMessage}</p>
         `,
-        text: `Name: ${name}
-Email: ${email}
+        text: `Name: ${name.trim()}
+Email: ${email.trim()}
 
 Message:
-${message}`,
+${message.trim()}`,
       });
     } catch (emailError) {
       console.error("❌ EMAIL SEND FAILED:", emailError);

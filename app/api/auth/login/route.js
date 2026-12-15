@@ -1,20 +1,34 @@
-import { NextResponse } from "next/server" ;
-import connectDB from "@/lib/mongodb" ;
-import User from "@/models/User" ;
-import { generateToken } from "@/utils/jwt" ;
-import { sendAdminLoginNotification } from "@/lib/nodemailer" ;
-import bcrypt from "bcryptjs" ;
+import { NextResponse } from "next/server";
+import connectDB from "@/lib/mongodb";
+import User from "@/models/User";
+import { generateToken } from "@/utils/jwt";
+import { sendAdminLoginNotification } from "@/lib/nodemailer";
+import { getClientIp, rateLimit } from "@/lib/security";
 
 export async function POST(req) {
-  await connectDB() ;
+  const ip = getClientIp(req);
+  const rl = rateLimit(`login:${ip}`, 10, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
 
-  const { username, password } = await req.json() ;
+  await connectDB();
 
-  const user = await User.findOne({ username }) ;
-  if (!user) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 }) ;
+  const body = await req.json();
+  const { username, password } = body || {};
 
-  const isMatch = await user.comparePassword(password) ;
-  if (!isMatch) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 }) ;
+  if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password) {
+    return NextResponse.json({ error: "Invalid credentials" }, { status: 400 });
+  }
+
+  const user = await User.findOne({ username: username.trim() });
+  if (!user) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
 
   const token = generateToken(user._id) ;
   const res = NextResponse.json({ success: true }) ;

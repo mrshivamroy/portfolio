@@ -9,24 +9,42 @@
   --dodger-blue: #2196f3;
   --brilliant-azure: #1e88e5;
   --twitter-blue: #1976d2;
-  --ocean-deep: #1565c0;
-  --cobalt-blue: #0d47a1;
+  --ocean-deep: #0b1324;
+  --cobalt-blue: #050a14;
+
+  /* Modern Design System Tokens */
+  --bg-primary: #050a14;
+  --bg-surface: rgba(13, 21, 38, 0.78);
+  --bg-surface-solid: #0d1526;
+  --bg-elevated: rgba(19, 31, 56, 0.85);
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-accent: rgba(56, 189, 248, 0.35);
+  --accent-primary: #38bdf8;
+  --accent-secondary: #2563eb;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
 }
 
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  border-radius: 0 !important;
 }
 
 html,
 body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background-color: var(--cobalt-blue);
-  color: white;
+  font-family: var(--font-sans), 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(37, 99, 235, 0.18), transparent),
+    radial-gradient(ellipse 60% 40% at 85% 20%, rgba(56, 189, 248, 0.08), transparent);
+  background-attachment: fixed;
+  color: var(--text-primary);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 a {
@@ -41,18 +59,19 @@ button {
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--cobalt-blue);
+  background: var(--bg-primary);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--twitter-blue);
+  background: rgba(56, 189, 248, 0.25);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--dodger-blue);
+  background: rgba(56, 189, 248, 0.45);
 }
