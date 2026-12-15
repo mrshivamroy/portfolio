@@ -55,8 +55,15 @@ export default function LoginPage() {
         credentials: "include",
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const text = await res.text();
+      let data = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok) throw new Error(data.error || `Login failed (${res.status})`);
 
       router.push("/profile");
     } catch (err) {
@@ -77,8 +84,15 @@ export default function LoginPage() {
         credentials: "include",
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const text = await res.text();
+      let data = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
 
       setStatus("Reset link sent to email");
     } catch (err) {
